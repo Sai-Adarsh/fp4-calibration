@@ -45,7 +45,16 @@ int main(int argc, char** argv) {
         if (getenv("QUANT_TEST_MODE") == "missing_ppl") {
             std::cerr << "Final estimate: PPL = NaN\n";
         } else if (std::filesystem::path(flag("-m")).filename() == "quantized.gguf") {
-            std::cerr << "Final estimate: PPL = 1.05e+2 +/- 1.75\n";
+            const auto mode = getenv("QUANT_TEST_MODE");
+            if (mode == "subunit_ppl") {
+                std::cerr << "Final estimate: PPL = 0.5\n";
+            } else if (mode == "overflow_ppl") {
+                std::cerr << "Final estimate: PPL = 1e308\n";
+            } else {
+                std::cerr << "Final estimate: PPL = 1.05e+2 +/- 1.75\n";
+            }
+        } else if (getenv("QUANT_TEST_MODE") == "overflow_ppl") {
+            std::cout << "Final estimate: PPL = 1\n";
         } else {
             std::cout << "Final estimate: PPL = 100\n";
         }
