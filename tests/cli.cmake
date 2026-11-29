@@ -4,13 +4,14 @@ string(RANDOM LENGTH 12 ID)
 set(WORK "${TEST_ROOT}/quant-cli-${ID}")
 file(MAKE_DIRECTORY "${WORK}/tools")
 
+set(cli_timeout 30)
 function(expect_cli status pattern)
     execute_process(
         COMMAND "${QUANT}" ${ARGN}
         RESULT_VARIABLE actual
         OUTPUT_VARIABLE stdout
         ERROR_VARIABLE stderr
-        TIMEOUT 30
+        TIMEOUT ${cli_timeout}
     )
     if(NOT actual STREQUAL "${status}" OR NOT "${stdout}${stderr}" MATCHES "${pattern}")
         message(FATAL_ERROR "Expected exit ${status}, /${pattern}/. Got ${actual}: ${stdout}${stderr}")
@@ -120,6 +121,17 @@ foreach(role importance_matrix quantized)
         message(FATAL_ERROR "Empty ${role} lost logs or produced certified measurements")
     endif()
 endforeach()
+set(cli_timeout 3)
+foreach(role importance_matrix quantized)
+    set(ENV{QUANT_TEST_MODE} "fifo_${role}")
+    set(result "${WORK}/fifo-${role}")
+    expect_cli(1 "cannot hash non-regular file" ${GGUF} "${result}" Q4_K_M 0 128 10)
+    if(EXISTS "${result}/summary.csv" OR EXISTS "${result}/quality-gate.csv"
+       OR NOT EXISTS "${result}/calibration.stderr" OR NOT EXISTS "${result}/commands.txt")
+        message(FATAL_ERROR "Non-regular ${role} lost logs or produced certified measurements")
+    endif()
+endforeach()
+set(cli_timeout 30)
 foreach(mode empty_benchmark missing_decode wrong_decode duplicate_decode invalid_throughput
              invalid_duration short_benchmark_row)
     set(ENV{QUANT_TEST_MODE} "${mode}")
