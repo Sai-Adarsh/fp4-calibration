@@ -3,6 +3,7 @@
 #include <fstream>
 #include <iostream>
 #include <string_view>
+#include <sys/stat.h>
 
 int main(int argc, char** argv) {
     const auto tool = std::filesystem::path(argv[0]).filename().string();
@@ -12,8 +13,10 @@ int main(int argc, char** argv) {
         }
         return {};
     };
-    const auto write = [](std::string_view path, std::string_view bytes) {
-        std::ofstream output{std::filesystem::path(path), std::ios::binary};
+    const auto write = [](std::string_view path, std::string_view bytes, bool fifo = false) {
+        const std::filesystem::path target(path);
+        if (fifo) return mkfifo(target.c_str(), 0600) == 0 ? 0 : 9;
+        std::ofstream output{target, std::ios::binary};
         output << bytes;
         return output.good() ? 0 : 9;
     };
@@ -28,12 +31,15 @@ int main(int argc, char** argv) {
         if (getenv("QUANT_TEST_MODE") == "mutate_calibration") {
             std::ofstream(std::filesystem::path(flag("-f")), std::ios::app) << "Added after hashing.\n";
         }
-        return write(flag("-o"), getenv("QUANT_TEST_MODE") == "empty_importance_matrix" ? "" : "fake importance matrix");
+        const auto mode = getenv("QUANT_TEST_MODE");
+        return write(flag("-o"), mode == "empty_importance_matrix" ? "" : "fake importance matrix",
+                     mode == "fifo_importance_matrix");
     }
     if (tool == "llama-quantize") {
         if (argc != 6 || std::string_view(argv[1]) != "--imatrix"
             || !std::filesystem::exists(argv[2])) return 8;
-        return write(argv[4], getenv("QUANT_TEST_MODE") == "empty_quantized" ? "" : "GGUF fake Q4 payload");
+        const auto mode = getenv("QUANT_TEST_MODE");
+        return write(argv[4], mode == "empty_quantized" ? "" : "GGUF fake Q4 payload", mode == "fifo_quantized");
     }
     if (tool == "llama-perplexity") {
         if (getenv("QUANT_TEST_MODE") == "crash") {

@@ -49,6 +49,7 @@ struct Artifact {
 };
 
 Fingerprint fingerprint(const fs::path& path) {
+    if (!fs::is_regular_file(path)) throw std::runtime_error("cannot hash non-regular file: " + path.string());
     std::ifstream input(path, std::ios::binary);
     if (!input) throw std::runtime_error("cannot read " + path.string());
     std::unique_ptr<EVP_MD_CTX, decltype(&EVP_MD_CTX_free)> hash(EVP_MD_CTX_new(), EVP_MD_CTX_free);
