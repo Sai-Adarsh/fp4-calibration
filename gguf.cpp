@@ -200,7 +200,7 @@ std::optional<Perplexity> perplexity(const fs::path& filename) {
     while (std::getline(input, line)) {
         if (!std::regex_search(line, match, pattern)) continue;
         const double value = std::stod(match[1].str());
-        if (!std::isfinite(value) || value <= 0) continue;
+        if (!std::isfinite(value) || value < 1.0) continue;
         std::optional<double> error;
         if (match[2].matched) {
             const double parsed = std::stod(match[2].str());
@@ -425,25 +425,28 @@ int run_gguf(int argc, char** argv) {
                                      " (" + artifact.path.string() + ")");
         }
     }
+    const double ratio = low.ppl.value / base.ppl.value;
+    const double increase = 100.0 * (ratio - 1.0);
+    if (!std::isfinite(increase)) throw std::runtime_error("perplexity change is not finite");
+
     std::ofstream csv(out / "summary.csv");
     csv.exceptions(std::ios::badbit | std::ios::failbit);
     csv << "checkpoint,gguf_bytes,perplexity,llama_ppl_reported_error,delta_ppl,delta_ppl_pct,"
            "delta_nll_nats_per_token,sampled_peak_vram_bytes\n";
-    const auto write_row = [&](std::string_view label, const Fingerprint& checkpoint, const Measurement& value) {
-        const double ratio = value.ppl.value / base.ppl.value;
+    const auto write_row = [&](std::string_view label, const Fingerprint& checkpoint, const Measurement& value,
+                               double increase_pct, double delta_nll) {
         csv << label << ',' << checkpoint.bytes << ',' << std::setprecision(9) << value.ppl.value << ',';
         if (value.ppl.reported_error) csv << *value.ppl.reported_error;
-        csv << ',' << value.ppl.value - base.ppl.value << ',' << 100.0 * (ratio - 1.0)
-            << ',' << std::log(ratio) << ',';
+        csv << ',' << value.ppl.value - base.ppl.value << ',' << increase_pct
+            << ',' << delta_nll << ',';
         if (value.peak) csv << *value.peak;
         csv << '\n';
     };
-    write_row("baseline", model_id, base);
-    write_row(format, packed_id, low);
+    write_row("baseline", model_id, base, 0, 0);
+    write_row(format, packed_id, low, increase, std::log(ratio));
     csv.close();
     std::cout << out / "summary.csv" << '\n';
     if (budget) {
-        const double increase = 100.0 * (low.ppl.value / base.ppl.value - 1.0);
         // Round the cutoff to the precision of the measured perplexity.
         const double max_ppl = std::fma(*budget / 100.0, base.ppl.value, base.ppl.value);
         const bool over_budget = low.ppl.value > max_ppl;
