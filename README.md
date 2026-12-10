@@ -2,7 +2,7 @@
 
 ## What it is
 
-Compare FP4 and INT4 calibration on a byte model or benchmark quantized GGUF checkpoints.
+Compare E2M1 FP4 and INT4 on a byte model, or measure perplexity and throughput for quantized GGUF checkpoints.
 
 ## How to run
 
@@ -14,6 +14,6 @@ cmake --build build
 ./build/quant_calibrate
 ```
 
-## Other things
+## Reference
 
-[Calibration details, GGUF setup, and benchmarks](docs/reference.md)
+[Calibration, GGUF setup, and TinyStories results](docs/reference.md)
