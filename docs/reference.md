@@ -12,7 +12,7 @@ cmake --build build
 ./build/quant_calibrate
 ```
 
-The CPU program trains a smoothed bigram model for bytes. On a separate calibration corpus, it estimates input activation frequencies and chooses an FP32 scale for each group of 32 weights by minimizing weighted reconstruction error over candidate clipping levels. It stores two E2M1 or symmetric INT4 codes per byte. INT4 codes range from −7 to +7.
+The CPU program trains a smoothed bigram model for bytes. On a separate calibration corpus, it estimates input activation frequencies and chooses an FP32 scale for each group of 32 weights by minimizing weighted reconstruction error over candidate clipping levels. It stores two E2M1 or symmetric INT4 codes per byte. INT4 codes range from negative 7 to positive 7.
 
 The evaluator reads the packed weights. It reports storage including scales, perplexity on the evaluation text and its change from FP32, and CPU time to predict each next byte including normalization. Pass distinct training, calibration, and evaluation corpus paths in that order to use your own data.
 
